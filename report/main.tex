@@ -1,0 +1,227 @@
+% ============================================================================
+% SemEval-2027 System Description Paper Template
+% Compliant with ACL style (acl.sty / acl_natbib.bst) & SemEval Guidelines
+%
+% PAGE LIMITS (Single-Task System Paper):
+%   - Submission for review : max 5 pages (excl. Acknowledgments, References, Appendix)
+%   - Camera-ready version  : max 6 pages (excl. Acknowledgments, References, Appendix)
+%   - Multi-task (same approach): +2 pages per additional main task
+%
+% ANONYMITY:
+%   - SemEval papers are NOT anonymous even for initial review.
+%   - Use [preprint] for review submission (shows authors + page numbers).
+%   - Switch to [final] for camera-ready (shows authors, hides page numbers).
+%   - Do NOT use [review] (it anonymizes authors).
+% ============================================================================
+
+\documentclass[11pt]{article}
+
+% Switch [preprint] -> [final] for the camera-ready version
+\usepackage[preprint]{acl}
+
+% Standard ACL packages
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+
+% Useful packages for tables, figures, and math
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{multirow}
+
+% ----------------------------------------------------------------------------
+% TITLE
+% SemEval fixed template:
+%   "Team Name at SemEval-YYYY Task N: Descriptive Title"
+% Rules:
+%   - Use "at", NOT "@"
+%   - Hyphen with no spaces in "SemEval-2027"
+%   - Colon immediately after task number, followed by a space ("Task 8: ")
+% ----------------------------------------------------------------------------
+\title{Noise Enhanced Students at SemEval-2027 Task 8: Descriptive Title}
+
+% ----------------------------------------------------------------------------
+% AUTHORS (Non-anonymous for SemEval)
+% Ensure names and capitalization match START submission metadata exactly.
+% ----------------------------------------------------------------------------
+\author{
+  Gabriele Lo Cascio \\
+  Università degli Studi di Palermo \\
+  \texttt{gabriele.locascio03@community.unipa.it}
+}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+% A few sentences summarizing the task, your main modeling approach,
+% the language(s) evaluated, and your key quantitative/qualitative findings.
+[Abstract placeholder.]
+\end{abstract}
+
+% ============================================================================
+% 1. INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+% Paragraph 1 (~1 paragraph):
+% What is the task about and why is it important?
+% Be sure to mention the language(s) covered (e.g., Italian, English, Dutch, Persian)
+% and cite the task overview paper: \citet{cignarella-etal-2027-semeval} or \citep{cignarella-etal-2027-semeval}.
+[Task motivation, languages covered, and overview citation~\citep{cignarella-etal-2027-semeval}.]
+
+% Paragraph 2 (~1 paragraph):
+% What is the main strategy / architecture your system uses?
+[Main system strategy.]
+
+% Paragraph 3 (~1 paragraph):
+% What did you discover by participating in this task?
+% Key quantitative and qualitative findings (ranking, strengths, what the system struggles with).
+[Key findings and takeaways.]
+
+% Code / resource release (recommended by SemEval guidelines):
+% Our code is publicly available at \url{https://github.com/username/repo}.
+
+% ============================================================================
+% 2. BACKGROUND
+% ============================================================================
+\section{Background}
+\label{sec:background}
+
+% Summarize the task setup in your own words:
+% - Input and output format (include a concrete example if helpful)
+% - Datasets used (language, genre, size, tracks/subtasks participated in)
+% - Brief related work positioning your approach and official baselines \citep{yang-etal-2024-qwen25}.
+[Task formulation, dataset summary, subtasks, and related work~\citep{cignarella-etal-2027-semeval,yang-etal-2024-qwen25}.]
+
+% ============================================================================
+% 3. SYSTEM OVERVIEW
+% ============================================================================
+\section{System Overview}
+\label{sec:system}
+
+% Longest section of the paper. Focus on replicability:
+% - Key algorithms and modeling decisions (use equations/pseudocode where original)
+% - External resources used beyond the provided training data
+% - Challenging aspects of the task and how your system addresses them
+% - Concrete example walking through the pipeline stages
+% - Clearly delineate multiple systems / configurations if applicable
+
+\subsection{Architecture and Modeling}
+\label{sec:architecture}
+[Core model architecture and representation choices.]
+
+\subsection{Training and Inference}
+\label{sec:training}
+[Training objective, loss functions, ensembling/post-processing, or multi-configuration details.]
+
+% ============================================================================
+% 4. EXPERIMENTAL SETUP
+% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+% Include all details required to replicate the experiments:
+% - Data splits (train / dev / test or cross-validation scheme)
+% - Preprocessing and hyperparameter tuning (move low-level details to Appendix if space is tight)
+% - External tools/libraries with version number and URL in a footnote, e.g.,
+%   Transformers~\citep{wolf-etal-2020-transformers} and scikit-learn~\citep{pedregosa-etal-2011-scikit}.
+% - Summary of official evaluation metrics used in the task.
+[Data splits, preprocessing, hyperparameters, libraries~\citep{wolf-etal-2020-transformers,pedregosa-etal-2011-scikit}, and evaluation metrics.]
+
+% ============================================================================
+% 5. RESULTS
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+% Focus heavily on analysis beyond overall rankings (key criterion for Best Paper).
+
+\subsection{Main Quantitative Findings}
+\label{sec:main_results}
+% Report official metrics, baseline comparisons, and competition ranking.
+% Clearly specify which split (dev/test) is reported in every table caption,
+% and distinguish official submissions from post-submission runs.
+[Official scores, baseline comparisons, and ranking.]
+
+% Example ACL-compliant table skeleton (uncomment and fill):
+% \begin{table}[t]
+%   \centering
+%   \small
+%   \begin{tabular}{lcc}
+%     \toprule
+%     \textbf{System} & \textbf{Dev Macro-F1} & \textbf{Test Macro-F1} \\
+%     \midrule
+%     Baseline~\citep{yang-etal-2024-qwen25} & 0.000 & 0.000 \\
+%     Our System                              & \textbf{0.000} & \textbf{0.000} \\
+%     \bottomrule
+%   \end{tabular}
+%   \caption{Main results on [Subtask X, Language Y] (specify data split).}
+%   \label{tab:main-results}
+% \end{table}
+
+\subsection{Quantitative Analysis and Ablations}
+\label{sec:ablations}
+% Ablation studies showing the impact of individual components/features,
+% and multi-run / cross-configuration comparisons.
+[Ablation experiments and design-choice comparisons.]
+
+\subsection{Error Analysis}
+\label{sec:error_analysis}
+% Inspect system predictions, confusion matrices, and manual error taxonomy
+% to illustrate recurring failure modes.
+[Qualitative inspection, confusion matrix, and error categories.]
+
+% ============================================================================
+% 6. CONCLUSION
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+% Brief summary of your system, main experimental takeaways, and future work.
+[Summary of contributions, findings, and future directions.]
+
+% ============================================================================
+% ETHICAL CONSIDERATIONS (recommended by SemEval guidelines; unnumbered)
+% ============================================================================
+\section*{Ethical Considerations}
+
+% Discuss ethical aspects relevant to the task (e.g., handling offensive/hateful
+% content, potential for misuse, biases, compliance with dataset terms of use).
+[Ethical considerations and dataset terms of use.]
+
+% ============================================================================
+% ACKNOWLEDGMENTS (does NOT count toward page limit)
+% ============================================================================
+\section*{Acknowledgments}
+
+% Anyone you wish to thank who is not an author (grants, colleagues, reviewers).
+[Acknowledgments placeholder.]
+
+% ============================================================================
+% REFERENCES (does NOT count toward page limit)
+% ============================================================================
+\bibliography{custom}
+
+% ============================================================================
+% APPENDIX (optional; does NOT count toward page limit)
+% ============================================================================
+\appendix
+
+\section{Implementation Details}
+\label{sec:appendix}
+
+% Low-level implementation details (full hyperparameter grids, pre/post-processing
+% rules, additional figures or supplementary tables) that aid replicability.
+[Supplementary implementation details, hyperparameter tables, or extra figures.]
+
+\end{document}

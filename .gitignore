@@ -1,0 +1,41 @@
+# Dataset ufficiale SemEval (Terms of Use: nessuna redistribuzione)
+dataset/
+
+# Embedding cache e modelli serializzati / pesi
+embeddings/
+embeddings_taskA/
+best_models/
+best_models_challenge/
+best_models_taskA/
+saved_models/
+*.pkl
+*.npz
+*.npy
+*.pt
+*.pth
+
+# Archivio, letteratura PDF di terzi e copie di lavoro
+0ld/
+references/
+Gabriele_LoCascio.ipynb
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# File temporanei LaTeX
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
