@@ -1,227 +1,117 @@
-% ============================================================================
-% SemEval-2027 System Description Paper Template
-% Compliant with ACL style (acl.sty / acl_natbib.bst) & SemEval Guidelines
-%
-% PAGE LIMITS (Single-Task System Paper):
-%   - Submission for review : max 5 pages (excl. Acknowledgments, References, Appendix)
-%   - Camera-ready version  : max 6 pages (excl. Acknowledgments, References, Appendix)
-%   - Multi-task (same approach): +2 pages per additional main task
-%
-% ANONYMITY:
-%   - SemEval papers are NOT anonymous even for initial review.
-%   - Use [preprint] for review submission (shows authors + page numbers).
-%   - Switch to [final] for camera-ready (shows authors, hides page numbers).
-%   - Do NOT use [review] (it anonymizes authors).
-% ============================================================================
+\documentclass[11pt,a4paper]{article}
 
-\documentclass[11pt]{article}
-
-% Switch [preprint] -> [final] for the camera-ready version
-\usepackage[preprint]{acl}
-
-% Standard ACL packages
-\usepackage{times}
-\usepackage{latexsym}
-\usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
 \usepackage{microtype}
-\usepackage{inconsolata}
-
-% Useful packages for tables, figures, and math
 \usepackage{graphicx}
+\graphicspath{{../images/}}
+\usepackage[font={footnotesize,it},labelfont={bf,up}]{caption}
+\usepackage[font={footnotesize,it},labelfont={bf,up}]{subcaption}
+\usepackage{float}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{amssymb}
-\usepackage{multirow}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
 
-% ----------------------------------------------------------------------------
-% TITLE
-% SemEval fixed template:
-%   "Team Name at SemEval-YYYY Task N: Descriptive Title"
-% Rules:
-%   - Use "at", NOT "@"
-%   - Hyphen with no spaces in "SemEval-2027"
-%   - Colon immediately after task number, followed by a space ("Task 8: ")
-% ----------------------------------------------------------------------------
-\title{Noise Enhanced Students at SemEval-2027 Task 8: Descriptive Title}
-
-% ----------------------------------------------------------------------------
-% AUTHORS (Non-anonymous for SemEval)
-% Ensure names and capitalization match START submission metadata exactly.
-% ----------------------------------------------------------------------------
-\author{
-  Gabriele Lo Cascio \\
-  Università degli Studi di Palermo \\
-  \texttt{gabriele.locascio03@community.unipa.it}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
 }
+
+\emergencystretch=3em
+
+\title{SemEval-2027: StereoQueerEval \\ \large Relazione Progetto NLP}
+\author{
+    Gabriele Lo Cascio \\
+    Università degli Studi di Palermo \\
+    Docente: Prof. Roberto Pirrone
+}
+\date{}
 
 \begin{document}
 \maketitle
 
-% ============================================================================
-% ABSTRACT
-% ============================================================================
-\begin{abstract}
-% A few sentences summarizing the task, your main modeling approach,
-% the language(s) evaluated, and your key quantitative/qualitative findings.
-[Abstract placeholder.]
-\end{abstract}
+\section{Introduzione}
 
-% ============================================================================
-% 1. INTRODUCTION
-% ============================================================================
-\section{Introduction}
-\label{sec:intro}
+Il progetto affronta la challenge StereoQueerEval. L'obiettivo è classificare il commento di un utente di YouTube. La challenge si suddivide in:
 
-% Paragraph 1 (~1 paragraph):
-% What is the task about and why is it important?
-% Be sure to mention the language(s) covered (e.g., Italian, English, Dutch, Persian)
-% and cite the task overview paper: \citet{cignarella-etal-2027-semeval} or \citep{cignarella-etal-2027-semeval}.
-[Task motivation, languages covered, and overview citation~\citep{cignarella-etal-2027-semeval}.]
+\begin{itemize}
+    \item Subtask A: verificare se il commento contenga uno stereotipo sulle persone LGBTQIA+.
+    \item Subtask B: distinguere se il commento esprima odio esplicito, odio implicito, oppure contenuti non offensivi/di sostegno nei confronti delle persone LGBTQIA+.
+    \item Subtask C: per i commenti offensivi, identificare sia il tipo di bersaglio (individuo o gruppo) sia eventuali identità LGBTQIA+ specifiche a cui si fa riferimento nel commento.
+\end{itemize}
 
-% Paragraph 2 (~1 paragraph):
-% What is the main strategy / architecture your system uses?
-[Main system strategy.]
+Gli organizzatori hanno reso disponibili dataset in lingue diverse, ai fini dell'esame è utile concentrarsi solamente sulla lingua italiana. La relazione affronta ogni subtask singolarmente. Gli unici punti in comune sono ``Data Preparation'', ``Data Cleaning'' e ``Model Evaluation''. Successivamente si procede per blocchi, uno per ogni subtask. All'interno di ogni blocco si ha una suddivisione in ``Analisi Esplorativa'', ``Model Development'' e ``Validation and Discussion''. Infine si ha un paragrafo conclusivo generale per tutti e tre i subtask.
 
-% Paragraph 3 (~1 paragraph):
-% What did you discover by participating in this task?
-% Key quantitative and qualitative findings (ranking, strengths, what the system struggles with).
-[Key findings and takeaways.]
+\section{Data Preparation}
 
-% Code / resource release (recommended by SemEval guidelines):
-% Our code is publicly available at \url{https://github.com/username/repo}.
+Prima ancora di effettuare analisi sui dati si esegue uno split del dataset. In questo modo si simula la valutazione del modello sviluppato in un sottoinsieme che non verrà mai consultato. In particolare, lo split crea un dataset di train ed uno di validation. Inoltre, al fine di evitare data leakage, lo split tiene conto del titolo del video piuttosto che dei singoli commenti. Se infatti fossero presenti commenti di uno stesso video sia nel train set che nel validation set, il modello potrebbe riconoscere il video invece delle proprietà del commento. Per tal motivo, si utilizza StratifiedGroupKFold raggruppando per i titoli dei video. La procedura è la stessa per tutti e tre i subtask, ma in ciascuno la stratificazione viene applicata rispetto alla propria etichetta target, così da mantenere coerenti le proporzioni delle classi tra train e validation.
 
-% ============================================================================
-% 2. BACKGROUND
-% ============================================================================
-\section{Background}
-\label{sec:background}
+A partire da un dataset di 2400 commenti si ottiene una suddivisione circa 80/20 tra train e validation.
 
-% Summarize the task setup in your own words:
-% - Input and output format (include a concrete example if helpful)
-% - Datasets used (language, genre, size, tracks/subtasks participated in)
-% - Brief related work positioning your approach and official baselines \citep{yang-etal-2024-qwen25}.
-[Task formulation, dataset summary, subtasks, and related work~\citep{cignarella-etal-2027-semeval,yang-etal-2024-qwen25}.]
+\section{Data Cleaning}
 
-% ============================================================================
-% 3. SYSTEM OVERVIEW
-% ============================================================================
-\section{System Overview}
-\label{sec:system}
+\begin{itemize}
+    \item \textbf{Pulizia di titolo e descrizione:} vengono rimossi link, emoji e virgolette. Nei titoli si eliminano anche gli hashtag, mentre nelle descrizioni si rimuovono le frasi standard ricorrenti dei canali YouTube.
+    \item \textbf{Pulizia leggera dei commenti:} rimuove placeholder tipo \texttt{[URL]} e conserva sintassi, maiuscole, punteggiatura enfatica, emoji e asterischi sia di censura come \texttt{fr***o} sia inclusivi come \texttt{tutt*}. Si espandono abbreviazioni e si riducono le ripetizioni di vocali, risate, punteggiatura ed emoji.
+    \item \textbf{Pulizia e lemmatizzazione:} i commenti con pulizia leggera del punto precedente si riducono ad una lista di lemmi significativi: vengono rimossi numeri, punteggiatura e URL, mentre le emoji vengono convertite in token. Il testo viene lemmatizzato con spaCy. Inoltre, si conservano solo nomi, verbi, aggettivi, avverbi e nomi propri, mantenendo soltanto i lemmi di almeno tre caratteri alfabetici. Infine, si filtrano le stopword italiane, ad eccezione delle negazioni che sono fondamentali per non invertire il significato della frase.
+\end{itemize}
 
-% Longest section of the paper. Focus on replicability:
-% - Key algorithms and modeling decisions (use equations/pseudocode where original)
-% - External resources used beyond the provided training data
-% - Challenging aspects of the task and how your system addresses them
-% - Concrete example walking through the pipeline stages
-% - Clearly delineate multiple systems / configurations if applicable
+Si hanno due strategie di pulizia per via dei modelli utilizzati. Quella più rigida serve a calcolare il TF-IDF. Mentre per i modelli basati su embedding l'idea è trarre vantaggio anche dal tono e dalla sintassi.
 
-\subsection{Architecture and Modeling}
-\label{sec:architecture}
-[Core model architecture and representation choices.]
+\section{Model Evaluation}
 
-\subsection{Training and Inference}
-\label{sec:training}
-[Training objective, loss functions, ensembling/post-processing, or multi-configuration details.]
+Tutto lo sviluppo e il confronto tra approcci avviene esclusivamente sul training set, mentre il validation set viene usato solo alla fine. Si utilizza una 5-fold cross-validation identica per tutti i modelli~\cite{cignarella-etal-2024-queereotypes,lavergne-etal-2020-thenorth}. In questo modo i confronti sono alla pari. Lo sbilanciamento tra le classi viene gestito impiegando il parametro \texttt{class\_weight="balanced"}. La ricerca dei migliori iperparametri avviene in CV. Per la valutazione finale sul validation set mai consultato, si riaddestra il modello migliore su tutto il training set. Le metriche impiegate sono quelle ufficiali della challenge, ossia la Macro-F1 a cui si affianca la ROC-AUC.
 
-% ============================================================================
-% 4. EXPERIMENTAL SETUP
-% ============================================================================
-\section{Experimental Setup}
-\label{sec:setup}
+\subsection{Confrontare due modelli}
 
-% Include all details required to replicate the experiments:
-% - Data splits (train / dev / test or cross-validation scheme)
-% - Preprocessing and hyperparameter tuning (move low-level details to Appendix if space is tight)
-% - External tools/libraries with version number and URL in a footnote, e.g.,
-%   Transformers~\citep{wolf-etal-2020-transformers} and scikit-learn~\citep{pedregosa-etal-2011-scikit}.
-% - Summary of official evaluation metrics used in the task.
-[Data splits, preprocessing, hyperparameters, libraries~\citep{wolf-etal-2020-transformers,pedregosa-etal-2011-scikit}, and evaluation metrics.]
+Un F1 medio più alto non basta per dire che un modello è migliore: il vantaggio potrebbe dipendere da un solo fold. Per tal motivo si procede a calcolare la differenza di performance fold per fold. Quindi, un modello è considerato migliore di un altro se ha F1 e ROC-AUC medi più alti e vince in almeno 4 fold su 5. Inoltre, nel caso di reti neurali custom, si ripete il confronto anche con 3 seed diversi.
 
-% ============================================================================
-% 5. RESULTS
-% ============================================================================
-\section{Results}
-\label{sec:results}
+\section{Subtask A}
 
-% Focus heavily on analysis beyond overall rankings (key criterion for Best Paper).
+\subsection{Analisi Esplorativa}
 
-\subsection{Main Quantitative Findings}
-\label{sec:main_results}
-% Report official metrics, baseline comparisons, and competition ranking.
-% Clearly specify which split (dev/test) is reported in every table caption,
-% and distinguish official submissions from post-submission runs.
-[Official scores, baseline comparisons, and ranking.]
+L'analisi esplorativa è condotta sul train set, avente il 27\% di commenti stereotype ``yes''. Per il validation set si ha 26.8\%. L'analisi mostra che:
 
-% Example ACL-compliant table skeleton (uncomment and fill):
-% \begin{table}[t]
-%   \centering
-%   \small
-%   \begin{tabular}{lcc}
-%     \toprule
-%     \textbf{System} & \textbf{Dev Macro-F1} & \textbf{Test Macro-F1} \\
-%     \midrule
-%     Baseline~\citep{yang-etal-2024-qwen25} & 0.000 & 0.000 \\
-%     Our System                              & \textbf{0.000} & \textbf{0.000} \\
-%     \bottomrule
-%   \end{tabular}
-%   \caption{Main results on [Subtask X, Language Y] (specify data split).}
-%   \label{tab:main-results}
-% \end{table}
+\begin{itemize}
+    \item La distribuzione del numero di commenti è leggermente asimmetrica. Si osservano in media 13 commenti per video.
+    \item Sbilanciamento delle classi (\textasciitilde{}73\% \texttt{no} vs \textasciitilde{}27\% \texttt{yes}): sarà necessario applicare \texttt{class\_weight="balanced"}.
+    \item I commenti stereotype \texttt{yes} risultano più lunghi rispetto ai \texttt{no}, circa +40\% in media sia in parole che in caratteri.
+    \item Unigrammi e bigrammi: vi sono termini e coppie di termini tipici di una specifica classe.
+\end{itemize}
 
-\subsection{Quantitative Analysis and Ablations}
-\label{sec:ablations}
-% Ablation studies showing the impact of individual components/features,
-% and multi-run / cross-configuration comparisons.
-[Ablation experiments and design-choice comparisons.]
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.42\textwidth]{eda_stereotipo_per_hate_speech.png}
+    \caption{La label \texttt{hate\_speech}, nonostante sia inerente al task B, rende evidente che per i commenti che trasportano odio esplicito si ha un maggiore tasso di presenza di stereotipi. Ciò fa nascere l'idea che utilizzare un modello pre-addestrato sulla classificazione di \texttt{hate\_speech} possa dare un buon contributo.}
+    \label{fig:stereotipo-hate-speech}
+\end{figure}
 
-\subsection{Error Analysis}
-\label{sec:error_analysis}
-% Inspect system predictions, confusion matrices, and manual error taxonomy
-% to illustrate recurring failure modes.
-[Qualitative inspection, confusion matrix, and error categories.]
+In letteratura stereotipo e hate speech sono considerati fattori indipendenti ma che spesso co-occorrono~\cite{cignarella-etal-2024-queereotypes,sanguinetti-etal-2020-haspeede}. In particolare, nell'analisi degli errori di HaSpeeDe 2~\cite{sanguinetti-etal-2020-haspeede} (su un altro dominio: migranti, musulmani e Rom) emerge che i modelli tendono a trattare lo stereotipo come una caratteristica dell'hate speech, generando più falsi negativi sullo stereotipo nei testi non offensivi e più falsi positivi in quelli con hate speech.
 
-% ============================================================================
-% 6. CONCLUSION
-% ============================================================================
-\section{Conclusion}
-\label{sec:conclusion}
+\subsection{Model Development}
 
-% Brief summary of your system, main experimental takeaways, and future work.
-[Summary of contributions, findings, and future directions.]
+Struttura degli esperimenti:
+\begin{itemize}
+    \item Approccio TF-IDF con diverse strategie di contesto
+    \item Approccio Embedding frozen -- Multilingue vs Italiano e dominio social/hate-speech
+    \item Esperimento di interpretabilità: approccio neurale con codebook discreti
+\end{itemize}
 
-% ============================================================================
-% ETHICAL CONSIDERATIONS (recommended by SemEval guidelines; unnumbered)
-% ============================================================================
-\section*{Ethical Considerations}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{cv_confronto_modelli_taskA.png}
+    \caption{Confronto in 5-fold CV tra TF-IDF, BERTino ed E5Large (Macro-F1 e curve ROC).}
+    \label{fig:cv-confronto}
+\end{figure}
 
-% Discuss ethical aspects relevant to the task (e.g., handling offensive/hateful
-% content, potential for misuse, biases, compliance with dataset terms of use).
-[Ethical considerations and dataset terms of use.]
-
-% ============================================================================
-% ACKNOWLEDGMENTS (does NOT count toward page limit)
-% ============================================================================
-\section*{Acknowledgments}
-
-% Anyone you wish to thank who is not an author (grants, colleagues, reviewers).
-[Acknowledgments placeholder.]
-
-% ============================================================================
-% REFERENCES (does NOT count toward page limit)
-% ============================================================================
+\bibliographystyle{unsrtnat}
 \bibliography{custom}
-
-% ============================================================================
-% APPENDIX (optional; does NOT count toward page limit)
-% ============================================================================
-\appendix
-
-\section{Implementation Details}
-\label{sec:appendix}
-
-% Low-level implementation details (full hyperparameter grids, pre/post-processing
-% rules, additional figures or supplementary tables) that aid replicability.
-[Supplementary implementation details, hyperparameter tables, or extra figures.]
 
 \end{document}
