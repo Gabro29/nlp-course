@@ -8,7 +8,7 @@ Il progetto affronta la challenge StereoQueerEval. L'obiettivo è classificare i
 
 - Subtask C: per i commenti offensivi, identificare sia il tipo di bersaglio (individuo o gruppo) sia eventuali identità LGBTQIA+ specifiche a cui si fa riferimento nel commento.
 
-Gli organizzatori hanno reso disponibili dataset in lingue diverse, ai fini dell'esame è utile concentrarsi solamente sulla lingua italiana. La relazione affronta ogni subtask singolarmente. Gli unici punti in comune sono "Data Preparation", "Data Cleaning" e "Model Evaluation". Successivamente si procede per blocchi, uno per ogni subtask. All'interno di ogni blocco si ha una suddivisione in "Analisi Esplorativa", "Model Development" e "Validation and Discussion". Infine si ha un paragrafo conclusivo generale per tutti e tre i subtask.
+Gli organizzatori hanno reso disponibili dataset in lingue diverse, ai fini dell'esame è utile concentrarsi solamente sulla lingua italiana. La relazione affronta ogni subtask singolarmente. Gli unici punti in comune sono "Data Preparation", "Data Cleaning" e "Model Evaluation". Successivamente si procede per blocchi, uno per ogni subtask. All'interno di ogni blocco si ha una suddivisione in "Analisi Esplorativa", "Model Development" e "Validation". Infine si ha un paragrafo conclusivo generale per tutti e tre i subtask.
 
 # Data Preparation
 
@@ -47,122 +47,77 @@ L'analisi esplorativa è condotta sul train set, avente il 27% di commenti stere
 - Unigrammi e bigrammi: vi sono termini e coppie di termini tipici di una specifica classe.
 
 
-![La label `hate_speech`, nonostante sia inerente al task B, rende evidente che per i commenti che trasportano odio esplicito si ha un maggiore tasso di presenza di stereotipi. Ciò fa nascere l'idea che utilizzare un modello pre-addestrato sulla classificazione di `hate_speech` possa dare un buon contributo.](../images/eda_stereotipo_per_hate_speech.png)
+| `hate_speech` | Commenti | stereotype=`yes` |
+|---|---|---|
+| `no` | 957 | 57 (6.0%) |
+| `yes_implicit` | 445 | 177 (39.8%) |
+| `yes_explicit` | 517 | 285 (55.1%) |
+
+@Descrizione tabella: La label `hate_speech`, nonostante sia inerente al task B, rende evidente che per i commenti che trasportano odio esplicito si ha un maggiore tasso di presenza di stereotipi. Ciò fa nascere l'idea che utilizzare un modello pre-addestrato sulla classificazione di `hate_speech` possa dare un buon contributo.@
 
 In letteratura stereotipo e hate speech sono considerati fattori indipendenti ma che spesso co-occorrono [1, 3]. In particolare, nell'analisi degli errori di HaSpeeDe 2 [3] (su un altro dominio: migranti, musulmani e Rom) emerge che i modelli tendono a trattare lo stereotipo come una caratteristica dell'hate speech, generando più falsi negativi sullo stereotipo nei testi non offensivi e più falsi positivi in quelli con hate speech.
 
 
 ## Model Development
 
-Estrae 8 feature direttamente dal commento grezzo come lunghezza in caratteri e parole, frazione di maiuscole e parole in CAPSLOCK, conteggio di '!', '?', virgolette ed emoji.
+Oltre ai modelli riportati, sono stati sperimentati altri approcci come fine-tuning con LoRA e VQ end-to-end, che non verranno discussi in quanto non hanno portato miglioramenti. Si impiegano modelli che sfruttano il TF-IDF come baseline e poi encoder con l'obiettivo di catturare un significato semantico più ricco ed integrare in modo più efficace il contesto del titolo del video. Il miglior encoder multilingua è `multilingual-e5-large`, quello italiano è `BERTino`. La strategia che risulta più efficace è concatenare l'embedding del commento con quello del titolo. Il confronto tra encoder multilingue e italiani riprende quanto indagato in QUEEREOTYPES e da TheNorth @mettere solo i nuemri di riferimento della bibliografia@, dove sui tweet italiani i modelli monolingue avevano mostrato un vantaggio.
+Inoltre, gli encoder italiani di dominio hate speech non superano `BERTino`, che è un encoder generico. Probabilmente le loro rappresentazioni appartengono a un dominio diverso rispetto ai commenti YouTube.
+
+Un ulteriore approccio nasce da considerazioni emerse sia dall'EDA che dalla letteratura:
+1. Link stereotipo-hate: nel corpus italiano QUEEREOTYPES @mettere numero cit@, gli stereotipi verso la comunità LGBTQIA+ sono studiati insieme a fattori indipendenti come hate speech, aggressività e ironia. Nell'analisi degli errori di HaSpeeDe 2 @mettere cit@ emerge che i modelli tendono ad associare gli stereotipi all'odio esplicito. Inoltre, in [2] un approccio multitask con un unico spazio condiviso non porta vantaggi sugli stereotipi: da qui nasce l'idea di sfruttare entrambi i segnali tenendoli però separati in due spazi distinti.
+
+2. Interpretabilità: una LogisticRegression su embedding a 2048 dimensioni non è interpretabile. Le spiegazioni solo post-hoc approssimano la decisione senza coincidere con il meccanismo decisionale reale (Hong et al., 2023, riprendendo Rudin, 2019) @metti cit@. ProtoryNet @metti cit@ mostra invece che un piccolo numero di prototipi discreti consente di avvicinare le prestazioni dei modelli black-box rendendo leggibile la decisione.
+
+Alla luce di ciò si vuole unire la capacità semantica degli embedding appena individuati con una decisione interpretabile, ispirandosi ai modelli a prototipi discreti (*ProtoryNet*) e alla quantizzazione a codebook con K-Means a posteriori (come in *HuBERT* (Hsu et al., 2021)). Di seguito uno schema dell'architettura proposta.
+
+@schema fase 1@
+@Descrizione figura fase 1: L'idea è proiettare gli embedding in due rappresentazioni distinte una per tono ed una per stereotipo. La prima servirà per classificare a che categoria di hate_speech appartiene l'input. La seconda servirà per stereotype, dove lo score di classificazione viene arricchito dal contributo proveniente da un layer di supporto che utilizza la rappresentazione del tono. In questo modo si amalgamano due sfumature distinte. Inoltre, grazie al decoder, lo spazio a dimensione ridotta sarà forzato a comprimere l'informazione ma senza distruggerla.@
 
 
-- Multilingue: `intfloat/multilingual-e5-large`, `BAAI/bge-m3`, `Qwen/Qwen3-Embedding-0.6B`, valutando diverse strategie di input: `comment`, `joint` e `concat`.
+@schema fase 2@
+@Descrizione figura fase 2: Dopo l'addestramento, ciascuno dei due spazi a 64 dimensioni viene discretizzato tramite `K-Means`. Si avranno due codebook: tono e stereotipo. Di conseguenza, ogni commento è rappresentato con due codeword, scegliendo la più vicina in ciascuno dei due spazi. Queste codeword si trasformano in one-hot, cioè si rende la classificazione esplicita rispetto a quali codewords si attivano. Poi una Logistic Regression apprende i pesi da associare al contributo del tono e dello stereotipo.@
 
-- Italiani generici e di dominio social / hate-speech: `SBERT_IT`, `BERTino`, `ModernBERT_IT`, `HateITA` e `SetFit_HS_IT`, per verificare sia l'effetto della lingua nativa sia se modelli specializzati sull'odio siano utili anche per rilevare gli stereotipi, visto che dall'analisi esplorativa è emerso un tasso più alto di stereotipi nei commenti con odio esplicito.
+| Modello | Macro-F1 (avg ± std) | AUC (avg) | FP `no` (%) | FN `no` (%) | FP `yes_implicit` (%) | FN `yes_implicit` (%) | FP `yes_explicit` (%) | FN `yes_explicit` (%) |
+|---|---|---|---|---|---|---|---|---|
+| `TF-IDF` (LogReg) | 0.663 ± 0.040 | 0.7421 | 14.4 | 66.7 | 20.9 | 50.8 | 22.8 | 47.7 |
+| `BERTino` (`concat` + LogReg) | 0.678 ± 0.041 | 0.7703 | 18.4 | 54.4 | 33.2 | 40.1 | 49.1 | 23.5 |
+| **`E5Large` (`concat` + LogReg)** | **0.691 ± 0.029** | **0.7829** | 14.4 | 57.9 | 35.4 | 35.6 | 48.7 | 26.3 |
+| `StereoToneNet` (no quant.)* | 0.679 ± 0.022 | 0.7816 | 14.9 | 57.3 | 32.6 | 39.5 | 46.7 | 31.5 |
+| `Q-StereoToneNet` (`K=6`)* | 0.684 ± 0.025 | 0.7743 | 14.2 | 57.9 | 29.2 | 41.6 | 41.7 | 33.3 |
 
+@Descrizione tabella: Il miglior modello ottenuto è una Logistic Regression che prende in input gli embedding di commento e titolo concatenati a partire da `multilingual-e5-large`. A parità di prestazioni si preferisce il modello più semplice. Si osserva quanto emerso in [3]: gli stereotipi privi di odio restano i più difficili da individuare. Inoltre, `Q-StereoToneNet` riduce parzialmente i falsi positivi. *media sui 3 seed.@
 
-Una nota di colore per le strategie di input, sono tre: 
-1. comment (embedding del solo commento)
-2. joint (un unico embedding sulla stringa "Titolo video: ... | Commento: ...")
-3. concat (embedding separati di commento e titolo, affiancati in un unico vettore)
+## Validation
 
+| Modello | Macro-F1 | F1 (`yes`) | ROC-AUC |
+|---|---|---|---|
+| `TF-IDF` (LogReg) | 0.5934 | 0.4176 | 0.6713 |
+| `BERTino` (`concat` + LogReg) | 0.6189 | 0.4192 | 0.7115 |
+| `E5Large` (`concat` + LogReg) | 0.6858 | 0.5552 | 0.7709 |
+| `StereoToneNet` (no quant.)* | 0.6948 | 0.5800 | 0.7921 |
+| `Q-StereoToneNet` (`K=6`)* | 0.6900 | 0.5621 | 0.7764 |
 
->Il confronto tra encoder multilingue e italiani riprende quanto indagato in QUEEREOTYPES (Cignarella et al., 2024, Sez. 5.2: AlBERTo vs mBERT) e da TheNorth (Lavergne et al., 2020, Sez. 5.1: UmBERTo/PoliBERT/AlBERTo vs mBERT/XLM-R), dove sui tweet italiani i modelli monolingue avevano mostrato un vantaggio. Quindi si verifica anche qui se tale comportamento si mantiene anche con encoder moderni su commenti YouTube.
-
-
-Modelli di dominio *hate speech*: `SetFit_HS_IT` e `HateITA` non superano `BERTino`, che è un encoder generico. Dall'analisi esplorativa sembrava che questi modelli specializzati avrebbero ottenuto score maggiori. Una possibile spiegazione è che le loro rappresentazioni appartengano a un dominio diverso rispetto ai commenti YouTube, oltre al fatto che sono stati addestrati su un task differente, privilegiando quindi un altro tipo di informazione.
-
-
-## Esperimento di interpretabilità: approccio neurale a due codebook
-
-### Considerazioni preliminari
-Con gli embedding frozen e LogisticRegression si è già raggiunto un risultato solido e stabile rispetto al TF-IDF. Restano però due limiti emersi tanto dall'analisi esplorativa quanto dalla letteratura di riferimento:
-
-1. Intreccio tra stereotipo e hate speech: <br>
-nel corpus italiano precursore di questa challenge, QUEEREOTYPES (Cignarella et al., 2024, Abstract), gli stereotipi verso la comunità LGBTQIA+ sono studiati insieme a fattori indipendenti come hate speech, aggressività e ironia. Nell'analisi degli errori di HaSpeeDe 2 (Sanguinetti et al., 2020, Sez. 6) emerge chiaramente il problema operativo: i modelli tendono a schiacciare gli stereotipi sull'odio esplicito, generando molti Falsi Negativi nei testi non offensivi e più Falsi Positivi nei testi con hate speech. Inoltre, il team vincitore TheNorth (Lavergne et al., 2020, Sez. 2.5 e 5.3) ha mostrato che un multitasking classico con spazio latente unico condiviso (UmBERTo con due teste su [CLS]) migliora l'hate speech solo sui tweet ma peggiora il rilevamento degli stereotipi.
-
-2. Interpretabilità del miglior modello attuale: <br>
-una LogisticRegression su E5Large concat opera su 2048 dimensioni continue prodotte da una rete neurale, non interpretabili (Hong, Wang e Baek, 2023, ProtoryNet, Sez. 1). Le spiegazioni solo post-hoc approssimano la decisione senza coincidere con il meccanismo decisionale reale (Hong et al., 2023, riprendendo Rudin, 2019). ProtoryNet mostra invece che un piccolo numero di prototipi discreti (intorno o sotto i 20) consente di avvicinare le prestazioni dei modelli black-box rendendo leggibile la decisione.
+@Descrizione tabella: Valutazione sul validation set dei modelli riaddestrati sull'intero training set. Il guadagno più importante è da TF-IDF ad embedding. Il titolo del video tende ad aiutare, ma solo se viene codificato separatamente dal commento. Il modello a due codebook (`Q-StereoToneNet`) mostra che la decisione può diventare una somma leggibile, non offre però un vantaggio di prestazioni. *media sui 3 seed.@
 
 
->L'obiettivo di questa sezione non è solo cercare un punteggio più alto, ma capire quanto costa rendere leggibile la decisione. `EMB_E5Large_concat__LogReg` resta il riferimento: se il modello a codebook non mostra un vantaggio chiaro, si mantiene quello più semplice.
+-- compila fino a qui
 
+# Subtask B
 
-### Intuizione
-Alla luce di ciò si vuole unire la capacità semantica degli embedding appena individuati con una decisione interpretabile, ispirato ai modelli a prototipi discreti (*ProtoryNet*) e alla quantizzazione a codebook con K-Means a posteriori (come in *HuBERT* (Hsu et al., 2021)).
+## Analisi Esplorativa
 
-L'idea è proiettare gli embedding frozen in due spazi distinti a dimensione ridotta: uno dedicato allo stereotipo ed uno dedicato al tono. Queste due rappresentazioni lavorano in sinergia con compiti diversi ma verso un obiettivo comune.
+## Model Development
 
-1. La rappresentazione del tono servirà per classificare a che categoria di hate_speech appartiene l'input. Nonostante tale label sia relativa al subtask B, si può intendere l'utilizzo di tale informazione al pari di un insight che avrebbe avuto un modello pre-addestrato su questo genere di tematiche. Difatto si sta predisponendo un ramo della rete che sia in grado di avere tale insight, piuttosto che impiegare un modello a parte.
+## Validation
 
-2. La rappresentazione dello stereotipo servirà per classificare a che categoria di stereotype appartiene l'input. Inoltre, tale score viene arricchito dal contributo proveniente da un layer di supporto che utilizza la rappresentazione del tono. In questo modo si amalgamano due sfumature distinte.
+# Subtask C
 
-3. Le rappresentazioni ridotte vengono concatenate ed utilizzate come input per un decoder, in modo che l'informazione originale possa essere ricostruita limitando la perdita. Ciò significa che lo spazio a dimensione ridotta sarà forzato a comprimere l'informazione ma senza distruggerla.
+## Analisi Esplorativa
 
->È chiaro che, in fase di inferenza, la label hate_speech non è mai richiesta come input. È solo richiesta in fase di train per imparare la sfumatura sul tono.
+## Model Development
 
+## Validation
 
+# Conclusioni
 
-### Dettagli implementativi
-L'addestramento è diviso in tre fasi, ognuna con un compito preciso:
-
-- Prima fase (ricostruzione): <br>
-gli embedding frozen passano in un blocco condiviso (2048 -> 128) e poi in due proiezioni da 64 dimensioni, una per il tono ed una per lo stereotipo. Un decoder riceve i due vettori concatenati (128-d) e ricostruisce l'embedding di partenza. In questa fase si usa solo la loss di ricostruzione, quindi nessuna label.
-
-- Seconda fase (specializzazione): <br>
-si aggiungono le due label, e ogni ramo impara il proprio compito:
-    1. Un layer lineare sul ramo tono classifica `hate_speech` (3 classi)
-    2. Un layer lineare sul ramo stereotipo restituisce uno score per `stereotype`. Tale score viene sommato con quello di un altro layer lineare, che utilizza il vettore 64-d del tono
-    3. Il decoder continua a ricostruire l'embedding, in modo che la compressione non distrugga l'informazione
-
-![fase1-2.png](attachment:fase1-2.png)
-
->Lo stop-gradient impedisce alla loss di `stereotype` di modificare il ramo tono. Il blocco condiviso, invece, viene aggiornato da entrambe le label: il segnale di `hate_speech` arriva quindi anche al ramo stereotipo. Più avanti si verifica cosa succede congelando questo blocco dopo la prima fase.
-
->Setup di addestramento: `30` epoche (`batch_size=128`), divise in `5` epoche di sola ricostruzione seguite da `25` epoche con loss completa (`0.40`*stereotype + `0.40`*hate speech + `0.20`*ricostruzione, con pesi inversamente proporzionali alla frequenza delle classi). Si usa ottimizzatore `AdamW` (`lr=1.5e-3`, `weight_decay=2e-2`), scheduler `CosineAnnealingLR` (`eta_min=1e-5`), gradient clipping (`1.0`) e dropout (`0.20` in ingresso, `0.30` nel blocco condiviso).
-
-
-- Terza fase (quantizzazione + logistic regression): <br>
-una volta addestrata la rete, ciascuno dei due spazi ridotti a 64-d viene quantizzato in `K` centroidi tramite `K-Means`. Di conseguenza un commento in input viene mappato in un vettore in tale spazio e verrà scelto il centroide più vicino. Si ottengono quindi due centroidi, uno per il tono ed uno per lo stereotipo. In particolare, supponendo di avere K=4 codeword in ciascuno dei due codebook e che l'input in ingresso sia più vicino al secondo centroide dello stereotipo si avrà un vettore one-hot tipo `0100`. Lo stesso vale per lo spazio del tono, supponendo che l'input sia più vicino al quarto centroide si avrà un vettore `0001` . La classificazione finale avviene con una `LogisticRegression` sulla concatenazione dei due vettori. In questo modo ogni predizione diventa una somma esplicita -> `base + peso(tono) + peso(stereotipo)`. Cioè si rende la classificazione esplicita rispetto a quali codewords si attivano, poiché si è individuata una particolare sfumatura che rende quelle codewords rappresentative. Poi la Logistic Regression ne misura il peso, dando il giusto contributo alla componente del tono e dello stereotipo.
-
-![fase2.png](attachment:fase2.png)
-
->`K` viene scelto osservando come cambiano le prestazioni in CV al variare del numero di codici. La `LogisticRegression` finale usa il valore predefinito `C = 1`.
-
----
-
-L'analisi segue un percorso ordinato: 
-
-1. Si addestra la rete sulla rappresentazione migliore, `E5Large / concat`, e si verifica la stabilità su 3 seed differenti
-
-2. Si applica la quantizzazione, si sceglie `K` e si misura l'impatto sulle performance
-
-3. Si verifica se il codebook del tono è utile e se conviene congelare il blocco condiviso
-
-4. Si ispezionano i prototipi ottenuti
-
-5. Si confrontano gli errori con quelli dei modelli precedenti, in particolare `E5Large`
-
-6. Si sceglie il modello finale in base ai risultati in CV
-
-7. Infine si considera il `val_df` per valutare tutti i modelli salvati e per controllare se i prototipi mantengono lo stesso significato
-
-![alt text](image.png)
-
-
-#### Considerazioni sulla quantizzazione
-
-| Media sui 3 seed | Macro-F1 | ROC-AUC |
-|---|---|---|
-| `NN_E5Large` (rete continua) | 0.6791 ± 0.0014 | 0.7816 ± 0.0017 |
-| `DualKMeans` | 0.6841 ± 0.0047 | 0.7743 ± 0.0031 |
-
-- Prima vs dopo quantizzazione: la **Macro-F1** non scende con nessun seed, ma il guadagno è chiaro solo con il `177` (`+0.0109`, 5 fold su 5). La **ROC-AUC** invece cala di poco su tutti e tre i seed (tra `−0.0012` e `−0.0103`). È plausibile: con 6 codici per ramo lo score può assumere al massimo 36 valori diversi.
-
-- Confronto con `EMB_E5Large_concat__LogReg`: in **Macro-F1** `DualKMeans` è sotto in media su tutti e tre i seed (tra `−0.0003` e `−0.0111`), ma la differenza non è mai chiara. In **ROC-AUC** lo scarto è tra `−0.0045` e `−0.0119`, ed `E5Large` vince in 4 fold su 5 con 2 seed su 3.
-
->Il punteggio resta quindi vicino, con `E5Large` leggermente avanti nell'ordinamento dei commenti. In cambio si ottiene uno stadio finale ispezionabile -> `base + peso(tono) + peso(stereotipo)`. L'encoder e la rete che produce i due spazi restano invece non interpretabili.
-
-
-![PCA](image-1.png)
+# Disclaimer Agenti AI

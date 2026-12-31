@@ -14,6 +14,8 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage[numbers]{natbib}
 \usepackage{hyperref}
 
@@ -47,7 +49,7 @@ Il progetto affronta la challenge StereoQueerEval. L'obiettivo è classificare i
     \item Subtask C: per i commenti offensivi, identificare sia il tipo di bersaglio (individuo o gruppo) sia eventuali identità LGBTQIA+ specifiche a cui si fa riferimento nel commento.
 \end{itemize}
 
-Gli organizzatori hanno reso disponibili dataset in lingue diverse, ai fini dell'esame è utile concentrarsi solamente sulla lingua italiana. La relazione affronta ogni subtask singolarmente. Gli unici punti in comune sono ``Data Preparation'', ``Data Cleaning'' e ``Model Evaluation''. Successivamente si procede per blocchi, uno per ogni subtask. All'interno di ogni blocco si ha una suddivisione in ``Analisi Esplorativa'', ``Model Development'' e ``Validation and Discussion''. Infine si ha un paragrafo conclusivo generale per tutti e tre i subtask.
+Gli organizzatori hanno reso disponibili dataset in lingue diverse, ai fini dell'esame è utile concentrarsi solamente sulla lingua italiana. La relazione affronta ogni subtask singolarmente. Gli unici punti in comune sono ``Data Preparation'', ``Data Cleaning'' e ``Model Evaluation''. Successivamente si procede per blocchi, uno per ogni subtask. All'interno di ogni blocco si ha una suddivisione in ``Analisi Esplorativa'', ``Model Development'' e ``Validation''. Infine si ha un paragrafo conclusivo generale per tutti e tre i subtask.
 
 \section{Data Preparation}
 
@@ -86,32 +88,199 @@ L'analisi esplorativa è condotta sul train set, avente il 27\% di commenti ster
     \item Unigrammi e bigrammi: vi sono termini e coppie di termini tipici di una specifica classe.
 \end{itemize}
 
-\begin{figure}[H]
+\begin{table}[H]
     \centering
-    \includegraphics[width=0.42\textwidth]{eda_stereotipo_per_hate_speech.png}
+    \small
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{\texttt{hate\_speech}} & \textbf{Commenti} & \textbf{\texttt{stereotype=yes}} \\
+        \midrule
+        \texttt{no}            & 957 & 57 (6.0\%) \\
+        \texttt{yes\_implicit} & 445 & 177 (39.8\%) \\
+        \texttt{yes\_explicit} & 517 & 285 (55.1\%) \\
+        \bottomrule
+    \end{tabular}
     \caption{La label \texttt{hate\_speech}, nonostante sia inerente al task B, rende evidente che per i commenti che trasportano odio esplicito si ha un maggiore tasso di presenza di stereotipi. Ciò fa nascere l'idea che utilizzare un modello pre-addestrato sulla classificazione di \texttt{hate\_speech} possa dare un buon contributo.}
-    \label{fig:stereotipo-hate-speech}
-\end{figure}
+    \label{tab:stereotipo-hate-speech}
+\end{table}
 
 In letteratura stereotipo e hate speech sono considerati fattori indipendenti ma che spesso co-occorrono~\cite{cignarella-etal-2024-queereotypes,sanguinetti-etal-2020-haspeede}. In particolare, nell'analisi degli errori di HaSpeeDe 2~\cite{sanguinetti-etal-2020-haspeede} (su un altro dominio: migranti, musulmani e Rom) emerge che i modelli tendono a trattare lo stereotipo come una caratteristica dell'hate speech, generando più falsi negativi sullo stereotipo nei testi non offensivi e più falsi positivi in quelli con hate speech.
 
 \subsection{Model Development}
 
-Struttura degli esperimenti:
-\begin{itemize}
-    \item Approccio TF-IDF con diverse strategie di contesto
-    \item Approccio Embedding frozen -- Multilingue vs Italiano e dominio social/hate-speech
-    \item Esperimento di interpretabilità: approccio neurale con codebook discreti
-\end{itemize}
+Oltre ai modelli riportati, sono stati sperimentati altri approcci come fine-tuning con LoRA e VQ end-to-end, che non verranno discussi in quanto non hanno portato miglioramenti. Si impiegano modelli che sfruttano il TF-IDF come baseline e poi encoder con l'obiettivo di catturare un significato semantico più ricco ed integrare in modo più efficace il contesto del titolo del video. Il miglior encoder multilingua è \texttt{multilingual-e5-large}~\cite{wang-etal-2024-e5}, quello italiano è \texttt{BERTino}~\cite{muffo-bertino-2020-bertino}. La strategia che risulta più efficace è concatenare l'embedding del commento con quello del titolo. Il confronto tra encoder multilingue e italiani riprende quanto indagato in~\cite{cignarella-etal-2024-queereotypes,lavergne-etal-2020-thenorth}, dove sui tweet italiani i modelli monolingue avevano mostrato un vantaggio.
+Inoltre, gli encoder italiani di dominio hate speech non superano \texttt{BERTino}, che è un encoder generico. Probabilmente le loro rappresentazioni appartengono a un dominio diverso rispetto ai commenti YouTube.
+
+Un ulteriore approccio nasce da considerazioni emerse sia dall'EDA che dalla letteratura:
+\begin{enumerate}
+    \item \textbf{Link stereotipo-hate:} nel corpus italiano QUEEREOTYPES~\cite{cignarella-etal-2024-queereotypes}, gli stereotipi verso la comunità LGBTQIA+ sono studiati insieme a fattori indipendenti come hate speech, aggressività e ironia. Nell'analisi degli errori di HaSpeeDe 2~\cite{sanguinetti-etal-2020-haspeede} emerge che i modelli tendono ad associare gli stereotipi all'odio esplicito. Inoltre, in~\cite{lavergne-etal-2020-thenorth} un approccio multitask con un unico spazio condiviso non porta vantaggi sugli stereotipi: da qui nasce l'idea di sfruttare entrambi i segnali tenendoli però separati in due spazi distinti.
+    \item \textbf{Interpretabilità:} una LogisticRegression su embedding a 2048 dimensioni non è interpretabile. Le spiegazioni solo post-hoc approssimano la decisione senza coincidere con il meccanismo decisionale reale~\cite{hong-etal-2023-protorynet,rudin-2019-stop}. ProtoryNet~\cite{hong-etal-2023-protorynet} mostra invece che un piccolo numero di prototipi discreti consente di avvicinare le prestazioni dei modelli black-box rendendo leggibile la decisione.
+\end{enumerate}
+
+Alla luce di ciò si vuole unire la capacità semantica degli embedding appena individuati con una decisione interpretabile, ispirandosi ai modelli a prototipi discreti (\textit{ProtoryNet}~\cite{hong-etal-2023-protorynet}) e alla quantizzazione a codebook con K-Means a posteriori (come in \textit{HuBERT}~\cite{hsu-etal-2021-hubert}). Di seguito uno schema dell'architettura proposta.
+
+% --- Figure TikZ compatte e fluide (Fase 1 e Fase 2) ---
+\definecolor{cFrozenFill}{HTML}{EDF2F8}
+\definecolor{cFrozenEdge}{HTML}{4C72B0}
+\definecolor{cTrainFill}{HTML}{FDF2EA}
+\definecolor{cTrainEdge}{HTML}{DD8452}
+\definecolor{cIoFill}{HTML}{EFF7F0}
+\definecolor{cIoEdge}{HTML}{3B7A57}
+\definecolor{cLossFill}{HTML}{F7F7F8}
+\definecolor{cLossEdge}{HTML}{666666}
+
+\tikzset{
+    pill/.style={
+        rectangle, rounded corners=5pt, draw, line width=0.65pt,
+        align=center, font=\sffamily\scriptsize, inner xsep=6pt, inner ysep=4pt,
+        minimum height=20pt
+    },
+    frz/.style={pill, fill=cFrozenFill, draw=cFrozenEdge},
+    trn/.style={pill, fill=cTrainFill, draw=cTrainEdge},
+    iob/.style={pill, fill=cIoFill, draw=cIoEdge},
+    los/.style={pill, rounded corners=4pt, fill=cLossFill, draw=cLossEdge, inner xsep=5pt, inner ysep=3pt, minimum height=17pt},
+    sumnode/.style={circle, draw=cTrainEdge, fill=white, line width=0.7pt, inner sep=1pt, font=\sffamily\scriptsize\bfseries},
+    flow/.style={-{Stealth[length=4pt, width=3pt]}, line width=0.65pt, draw=black!65},
+    sgflow/.style={-{Stealth[length=4pt, width=3pt]}, line width=0.65pt, dashed, draw=cFrozenEdge},
+    recflow/.style={-{Stealth[length=4pt, width=3pt]}, line width=0.6pt, dashed, draw=cIoEdge}
+}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.88\textwidth]{cv_confronto_modelli_taskA.png}
-    \caption{Confronto in 5-fold CV tra TF-IDF, BERTino ed E5Large (Macro-F1 e curve ROC).}
-    \label{fig:cv-confronto}
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}
+        % Col 1: Input + Encoder frozen
+        \node[frz] (enc) at (0,0) {\textbf{E5Large} {\tiny (frozen)}\\{\tiny Commento $\oplus$ Titolo $\to$ 2048-d, L2}};
+
+        % Col 2: Shared
+        \node[trn] (sh) at (3.65,0) {\textbf{Shared}\\{\tiny 2048 $\to$ 128}\\{\tiny LN $\cdot$ GELU}};
+
+        % Col 3: Due rami
+        \node[trn] (bs) at (6.75,0.95) {\textbf{Ramo stereotipo}\\{\tiny 128 $\to$ 64, L2}};
+        \node[trn] (bt) at (6.75,-0.95) {\textbf{Ramo tono}\\{\tiny 128 $\to$ 64, L2}};
+
+        % Col 4: Somma / Decoder / Head
+        \node[sumnode] (plus) at (9.85,0.95) {$+$};
+        \node[trn] (dec) at (9.85,0) {\textbf{Decoder}\\{\tiny 128 $\to$ 2048}};
+        \node[trn] (hh) at (9.85,-0.95) {\textbf{Head hate}\\{\tiny 64 $\to$ 3}};
+
+        % Col 5: Unico blocco Loss combinata con termini allineati
+        \node[los, minimum height=2.3cm, inner xsep=6pt] (loss) at (12.35,0) {%
+            \textbf{Loss combinata}\\[3pt]%
+            \begin{tabular}{@{}r@{\;}l@{}}
+                {\tiny $0.4$} & {\tiny $\text{BCE}_{\text{stereo}}$}\\[-1pt]
+                {\tiny $+\,0.2$} & {\tiny $(1-\cos)$}\\[-1pt]
+                {\tiny $+\,0.4$} & {\tiny $\text{CE}_{\text{hate}}$}
+            \end{tabular}%
+        };
+
+        % Curve fluide
+        \draw[flow] (enc.east) -- (sh.west);
+        \draw[flow] (sh.east) to[out=0, in=180] (bs.west);
+        \draw[flow] (sh.east) to[out=0, in=180] (bt.west);
+
+        % Ramo stereotipo -> (+) e Decoder
+        \draw[flow] (bs.east) -- node[above, pos=0.45, font=\sffamily\tiny, text=black!70] {64$\to$1} (plus.west);
+        \draw[flow] (bs.east) to[out=-18, in=165] (dec.west);
+
+        % Ramo tono -> Decoder e Head hate
+        \draw[flow] (bt.east) to[out=18, in=-165] (dec.west);
+        \draw[flow] (bt.east) -- (hh.west);
+
+        % Stop-grad pulito con ponte bianco sopra l'incrocio
+        \draw[sgflow, preaction={draw=white, line width=2.8pt}] (bt.north) to[out=55, in=-155]
+            node[pos=0.35, fill=white, inner sep=1pt, font=\sffamily\tiny\bfseries, text=cFrozenEdge] {stop-grad} (plus.south west);
+
+        % Verso unico blocco Loss
+        \draw[flow] (plus.east) -- (plus.east -| loss.west);
+        \draw[flow] (dec.east) -- (loss.west);
+        \draw[flow] (hh.east) -- (hh.east -| loss.west);
+
+        % Skip target ricostruzione (arco fluido diretto sopra verso Loss)
+        \draw[recflow] (enc.north) to[out=25, in=120, looseness=0.48]
+            node[above=3pt, pos=0.5, font=\sffamily\tiny, text=cIoEdge] {target ricostruzione (2048-d)} (loss.north);
+    \end{tikzpicture}%
+    }
+    \caption{L'idea è proiettare gli embedding in due rappresentazioni distinte una per tono ed una per stereotipo. La prima servirà per classificare a che categoria di \texttt{hate\_speech} appartiene l'input. La seconda servirà per \texttt{stereotype}, dove lo score di classificazione viene arricchito dal contributo proveniente da un layer di supporto che utilizza la rappresentazione del tono. In questo modo si amalgamano due sfumature distinte. Inoltre, grazie al decoder, lo spazio a dimensione ridotta sarà forzato a comprimere l'informazione ma senza distruggerla.}
+    \label{fig:fase1-arch}
 \end{figure}
 
-\bibliographystyle{unsrtnat}
+\begin{figure}[H]
+    \centering
+    \resizebox{0.86\textwidth}{!}{%
+    \begin{tikzpicture}
+        % Backbone congelato
+        \node[frz] (enc2) at (0,0) {\textbf{E5Large + Shared}\\{\tiny 2048 $\to$ 128 (frozen)}};
+        \node[frz] (bs2) at (3.25,0.65) {\textbf{Ramo stereotipo}\\{\tiny 64-d, L2 (frozen)}};
+        \node[frz] (bt2) at (3.25,-0.65) {\textbf{Ramo tono}\\{\tiny 64-d, L2 (frozen)}};
+
+        % K-Means
+        \node[trn] (kmS) at (6.45,0.65) {\textbf{K-Means} ($K=6$)\\{\tiny one-hot 6-d (es. \texttt{010000})}};
+        \node[trn] (kmT) at (6.45,-0.65) {\textbf{K-Means} ($K=6$)\\{\tiny one-hot 6-d (es. \texttt{000100})}};
+
+        % LogReg (uscita finale)
+        \node[trn] (lr) at (9.95,0) {\textbf{Logistic Regression}\\{\tiny concat 12-d $\cdot$ 1 peso/codeword}};
+
+        % Curve fluide
+        \draw[flow] (enc2.east) to[out=0, in=180] (bs2.west);
+        \draw[flow] (enc2.east) to[out=0, in=180] (bt2.west);
+        \draw[flow] (bs2.east) -- (kmS.west);
+        \draw[flow] (bt2.east) -- (kmT.west);
+        \draw[flow] (kmS.east) to[out=0, in=165] (lr.west);
+        \draw[flow] (kmT.east) to[out=0, in=-165] (lr.west);
+    \end{tikzpicture}%
+    }
+    \caption{Dopo l'addestramento, ciascuno dei due spazi a 64 dimensioni viene discretizzato tramite \texttt{K-Means}. Si avranno due codebook: tono e stereotipo. Di conseguenza, ogni commento è rappresentato con due codeword, scegliendo la più vicina in ciascuno dei due spazi. Queste codeword si trasformano in one-hot, cioè si rende la classificazione esplicita rispetto a quali codewords si attivano. Poi una Logistic Regression apprende i pesi da associare al contributo del tono e dello stereotipo.}
+    \label{fig:fase2-arch}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lcccccccc}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{5-fold CV (avg)}} & \multicolumn{2}{c}{\textbf{\texttt{no} (\%)}} & \multicolumn{2}{c}{\textbf{\texttt{yes\_implicit} (\%)}} & \multicolumn{2}{c}{\textbf{\texttt{yes\_explicit} (\%)}} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+        \textbf{Modello} & \textbf{Macro-F1} & \textbf{AUC} & \textbf{FP} & \textbf{FN} & \textbf{FP} & \textbf{FN} & \textbf{FP} & \textbf{FN} \\
+        \midrule
+        \texttt{TF-IDF} (LogReg)                             & $0.663 \pm 0.040$          & 0.7421          & 14.4 & 66.7 & 20.9 & 50.8 & 22.8 & 47.7 \\
+        \texttt{BERTino} (\texttt{concat} + LogReg)          & $0.678 \pm 0.041$          & 0.7703          & 18.4 & 54.4 & 33.2 & 40.1 & 49.1 & 23.5 \\
+        \textbf{\texttt{E5Large} (\texttt{concat} + LogReg)} & $\mathbf{0.691 \pm 0.029}$ & \textbf{0.7829} & 14.4 & 57.9 & 35.4 & 35.6 & 48.7 & 26.3 \\
+        \texttt{StereoToneNet} (no quant.)*                  & $0.679 \pm 0.022$          & 0.7816          & 14.9 & 57.3 & 32.6 & 39.5 & 46.7 & 31.5 \\
+        \texttt{Q-StereoToneNet} ($K=6$)*                    & $0.684 \pm 0.025$          & 0.7743          & 14.2 & 57.9 & 29.2 & 41.6 & 41.7 & 33.3 \\
+        \bottomrule
+    \end{tabular}%
+    }
+    \caption{Il miglior modello ottenuto è una Logistic Regression che prende in input gli embedding di commento e titolo concatenati a partire da \texttt{multilingual-e5-large}. A parità di prestazioni si preferisce il modello più semplice. Si osserva quanto emerso in~\cite{sanguinetti-etal-2020-haspeede}: gli stereotipi privi di odio restano i più difficili da individuare. Inoltre, \texttt{Q-StereoToneNet} riduce parzialmente i falsi positivi. *media sui 3 seed.}
+    \label{tab:cv-confronto}
+\end{table}
+
+\subsection{Validation}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Modello} & \textbf{Macro-F1} & \textbf{F1 (\texttt{yes})} & \textbf{ROC-AUC} \\
+        \midrule
+        \texttt{TF-IDF} (LogReg)                    & 0.5934 & 0.4176 & 0.6713 \\
+        \texttt{BERTino} (\texttt{concat} + LogReg) & 0.6189 & 0.4192 & 0.7115 \\
+        \texttt{E5Large} (\texttt{concat} + LogReg) & 0.6858 & 0.5552 & 0.7709 \\
+        \texttt{StereoToneNet} (no quant.)*         & 0.6948 & 0.5800 & 0.7921 \\
+        \texttt{Q-StereoToneNet} ($K=6$)*           & 0.6900 & 0.5621 & 0.7764 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Valutazione sul validation set dei modelli riaddestrati sull'intero training set. Il guadagno più importante è da TF-IDF ad embedding. Il titolo del video tende ad aiutare, ma solo se viene codificato separatamente dal commento. Il modello a due codebook (\texttt{Q-StereoToneNet}) mostra che la decisione può diventare una somma leggibile, non offre però un vantaggio di prestazioni. *media sui 3 seed.}
+    \label{tab:holdout-confronto}
+\end{table}
+
+{\footnotesize
+\setlength{\bibsep}{2pt}
+\bibliographystyle{ieeetr}
 \bibliography{custom}
+}
 
 \end{document}
