@@ -4,9 +4,12 @@ dataset/
 # Embedding cache e modelli serializzati / pesi
 embeddings/
 embeddings_taskA/
+embeddings_taskB/
 best_models/
 best_models_challenge/
 best_models_taskA/
+best_models_taskB/
+best_models_challenge_taskB/
 saved_models/
 *.pkl
 *.npz

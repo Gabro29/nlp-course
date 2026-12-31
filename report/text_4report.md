@@ -60,7 +60,7 @@ In letteratura stereotipo e hate speech sono considerati fattori indipendenti ma
 
 ## Model Development
 
-Oltre ai modelli riportati, sono stati sperimentati altri approcci come fine-tuning con LoRA e VQ end-to-end, che non verranno discussi in quanto non hanno portato miglioramenti. Si impiegano modelli che sfruttano il TF-IDF come baseline e poi encoder con l'obiettivo di catturare un significato semantico più ricco ed integrare in modo più efficace il contesto del titolo del video. Il miglior encoder multilingua è `multilingual-e5-large`, quello italiano è `BERTino`. La strategia che risulta più efficace è concatenare l'embedding del commento con quello del titolo. Il confronto tra encoder multilingue e italiani riprende quanto indagato in QUEEREOTYPES e da TheNorth @mettere solo i nuemri di riferimento della bibliografia@, dove sui tweet italiani i modelli monolingue avevano mostrato un vantaggio.
+Oltre ai modelli riportati, sono stati sperimentati altri approcci come fine-tuning con LoRA e VQ end-to-end, che non verranno discussi in quanto non hanno portato miglioramenti. Si impiegano modelli che sfruttano il TF-IDF come baseline e poi encoder con l'obiettivo di catturare un significato semantico più ricco ed integrare in modo più efficace il contesto del titolo del video. Il miglior encoder multilingua è `multilingual-e5-large`, quello italiano è `BERTino`. La strategia che risulta più efficace è concatenare l'embedding del commento con quello del titolo. Il titolo del video tende ad aiutare, ma solo se viene codificato separatamente dal commento. Il confronto tra encoder multilingue e italiani riprende quanto indagato in QUEEREOTYPES e da TheNorth @mettere solo i nuemri di riferimento della bibliografia@, dove sui tweet italiani i modelli monolingue avevano mostrato un vantaggio.
 Inoltre, gli encoder italiani di dominio hate speech non superano `BERTino`, che è un encoder generico. Probabilmente le loro rappresentazioni appartengono a un dominio diverso rispetto ai commenti YouTube.
 
 Un ulteriore approccio nasce da considerazioni emerse sia dall'EDA che dalla letteratura:
@@ -91,13 +91,13 @@ Alla luce di ciò si vuole unire la capacità semantica degli embedding appena i
 
 | Modello | Macro-F1 | F1 (`yes`) | ROC-AUC |
 |---|---|---|---|
-| `TF-IDF` (LogReg) | 0.5934 | 0.4176 | 0.6713 |
-| `BERTino` (`concat` + LogReg) | 0.6189 | 0.4192 | 0.7115 |
-| `E5Large` (`concat` + LogReg) | 0.6858 | 0.5552 | 0.7709 |
+| `TF-IDF` (LogReg) | 0.6037 | 0.4348 | 0.6790 |
+| `BERTino` (`concat` + LogReg) | 0.6773 | 0.5498 | 0.7729 |
+| `E5Large` (`concat` + LogReg) | 0.6963 | 0.5782 | 0.7875 |
 | `StereoToneNet` (no quant.)* | 0.6948 | 0.5800 | 0.7921 |
 | `Q-StereoToneNet` (`K=6`)* | 0.6900 | 0.5621 | 0.7764 |
 
-@Descrizione tabella: Valutazione sul validation set dei modelli riaddestrati sull'intero training set. Il guadagno più importante è da TF-IDF ad embedding. Il titolo del video tende ad aiutare, ma solo se viene codificato separatamente dal commento. Il modello a due codebook (`Q-StereoToneNet`) mostra che la decisione può diventare una somma leggibile, non offre però un vantaggio di prestazioni. *media sui 3 seed.@
+@Descrizione tabella: Valutazione sul validation set dei modelli riaddestrati sull'intero training set. Il guadagno più importante è da TF-IDF ad embedding. Il modello a due codebook (`Q-StereoToneNet`) mostra che la decisione può diventare una somma leggibile, non offre però un vantaggio di prestazioni. *media sui 3 seed.@
 
 
 -- compila fino a qui
